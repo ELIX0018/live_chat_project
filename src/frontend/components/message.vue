@@ -2,7 +2,7 @@
   import {mapGetters, mapMutations} from 'vuex'
   export default {
     computed: {
-      ...mapGetters(['me', 'currentSession'])
+      ...mapGetters(['me', 'currentSession', 'users'])
     },
     filters: {
       // 将日期过滤为 hour:minutes
@@ -41,6 +41,9 @@
         
         return formattedContent;
       },
+      findUserByLoginName(loginName) {
+        return this.users.find(u => u.loginName === loginName)
+      },
       onClickAvatar(isSelf) {
         if (isSelf) {
           this.showProfile({
@@ -48,8 +51,9 @@
             isEditing: true
           })
         } else {
+          const otherUser = this.findUserByLoginName(this.currentSession.loginName)
           this.showProfile({
-            user: this.currentSession,
+            user: otherUser || this.currentSession,
             isEditing: false
           })
         }
