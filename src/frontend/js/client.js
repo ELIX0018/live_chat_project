@@ -162,6 +162,16 @@ function onKickOff({rData}) {
 function onUserInfoUpdated({user, isSelf}) {
   if (isSelf) {
     store.commit('updateMe', user)
+    // 同步更新 localStorage 中的 credential
+    var currentCredential = cache('credential')
+    if (currentCredential) {
+      for (var key in user) {
+        if (user.hasOwnProperty(key)) {
+          currentCredential[key] = user[key]
+        }
+      }
+      cache('credential', currentCredential)
+    }
   } else {
     store.commit('refreshUser', user)
   }
