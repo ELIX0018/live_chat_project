@@ -50,6 +50,7 @@
         if (this.editUser.img) {
           userInfo.img = this.editUser.img
         }
+        this.$store.commit('updateMe', userInfo)
         this.updateUserInfo(userInfo)
         this.closeProfile()
       },
@@ -172,7 +173,10 @@
     border-radius: 8px;
     width: 400px;
     max-width: 90%;
+    max-height: 90vh;
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+    display: flex;
+    flex-direction: column;
   }
 
   .profile-header {
@@ -205,6 +209,8 @@
 
   .profile-content {
     padding: 20px;
+    overflow-y: auto;
+    flex: 1;
   }
 
   .avatar-section {

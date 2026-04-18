@@ -112,9 +112,35 @@ const store = new Vuex.Store({
     refreshUser(state, user){
       let oldUser
       if ((oldUser = findUser(user.loginName))) {
-        //用户已经在用户列表,更新用户信息
-        copyProperties(oldUser, user)
-        return state.users[state.users.indexOf(oldUser)] = user
+        const index = state.users.indexOf(oldUser)
+        for (let key in user) {
+          if (user.hasOwnProperty(key)) {
+            Vue.set(oldUser, key, user[key])
+          }
+        }
+        state.users.splice(index, 1, oldUser)
+        
+        // 更新 currentSession 中的用户信息（如果当前正在和该用户聊天）
+        if (state.currentSession && state.currentSession.loginName === user.loginName) {
+          for (let key in user) {
+            if (user.hasOwnProperty(key)) {
+              Vue.set(state.currentSession, key, user[key])
+            }
+          }
+        }
+        
+        // 更新 sessions 列表中的用户信息
+        if (state.sessions) {
+          const session = state.sessions.find(s => s.loginName === user.loginName)
+          if (session) {
+            for (let key in user) {
+              if (user.hasOwnProperty(key)) {
+                Vue.set(session, key, user[key])
+              }
+            }
+          }
+        }
+        return
       }
       //将用户加入列表
       state.users.push(user)
@@ -123,7 +149,11 @@ const store = new Vuex.Store({
     logout: (state) => state.me = null,
     updateMe(state, user) {
       if (!state.me) return
-      copyProperties(state.me, user)
+      for (let key in user) {
+        if (user.hasOwnProperty(key) && key !== 'loginName') {
+          Vue.set(state.me, key, user[key])
+        }
+      }
     },
     showProfile(state, {user, isEditing}) {
       state.profileUser = user
