@@ -1,5 +1,7 @@
 var express = require('express'),
   cookie = require('cookie-parser'),
+  fs = require('fs'),
+  path = require('path'),
   app = express(),
   http = require('http').Server(app),
   io = require('socket.io')(http),
@@ -9,8 +11,43 @@ var express = require('express'),
   appPath = __dirname.replace(/backend/, '')
 appPath = appPath.replace(/src/, '')
 
-var hashStore = {}
-var setStore = {}
+var dataDir = path.join(appPath, 'data')
+var usersFile = path.join(dataDir, 'users.json')
+
+function ensureDataDir() {
+  if (!fs.existsSync(dataDir)) {
+    fs.mkdirSync(dataDir, { recursive: true })
+  }
+}
+
+function loadUsers() {
+  ensureDataDir()
+  if (fs.existsSync(usersFile)) {
+    try {
+      var content = fs.readFileSync(usersFile, 'utf-8')
+      return JSON.parse(content)
+    } catch (e) {
+      console.error('Error loading users.json:', e.message)
+      return {}
+    }
+  }
+  return {}
+}
+
+function saveUsers(users) {
+  ensureDataDir()
+  try {
+    fs.writeFileSync(usersFile, JSON.stringify(users, null, 2), 'utf-8')
+  } catch (e) {
+    console.error('Error saving users.json:', e.message)
+  }
+}
+
+var hashStore = loadUsers()
+var setStore = {
+  room: []
+}
+
 var redisClient = {
   hgetall: function (key, callback) {
     var data = hashStore[key] || null
@@ -33,6 +70,7 @@ var redisClient = {
       }
     }
     hashStore[key] = obj
+    saveUsers(hashStore)
   },
   smembers: function (key, callback) {
     var members = setStore[key] || []
@@ -72,6 +110,7 @@ function onConnect(socket) {
   socket.on('sendMsg', onSendMsg.bind(socket))
   socket.on('sendBarrage', onSendBarrage.bind(socket))
   socket.on('read', onRead.bind(socket))
+  socket.on('updateUserInfo', onUpdateUserInfo.bind(socket))
   socket.on('disconnect', onDisconnected.bind(socket))
 }
 
@@ -149,6 +188,20 @@ function onDisconnected() {
   }
 }
 
+function buildUserInfo(loginName) {
+  if (hashStore[loginName]) {
+    var user = {}
+    user.loginName = hashStore[loginName].loginName
+    user.img = hashStore[loginName].img
+    if (hashStore[loginName].name) user.name = hashStore[loginName].name
+    if (hashStore[loginName].birthday) user.birthday = hashStore[loginName].birthday
+    if (hashStore[loginName].motto) user.motto = hashStore[loginName].motto
+    if (hashStore[loginName].createTime) user.createTime = hashStore[loginName].createTime
+    return user
+  }
+  return null
+}
+
 function onRegister(credential) {
   if (credential.registerCode !== registerCode) {
     return void this.emit('register', util.response.fail('验证秘钥失败'))
@@ -180,11 +233,24 @@ function onRegister(credential) {
       }))//加入聊天室
       user.onlineUsers = []
       user.sessions = []
+      
+      // 从 hashStore 构建完整的在线用户信息
+      loginUsers.forEach(function(loginUserStr) {
+        var loginUser = JSON.parse(loginUserStr)
+        var fullUserInfo = buildUserInfo(loginUser.loginName)
+        if (fullUserInfo) {
+          user.onlineUsers.push(fullUserInfo)
+        } else {
+          user.onlineUsers.push(loginUser)
+        }
+      })
+      
+      var currentUserFullInfo = buildUserInfo(user.loginName)
       for (var key in loginNameMapSocket) {
         if (key === namePrefix + user.loginName) continue
-        loginNameMapSocket[key].emit('notifyUserLogin', user)//广播，该用户上线了
+        loginNameMapSocket[key].emit('notifyUserLogin', currentUserFullInfo || user)//广播，该用户上线了
       }
-      loginUsers.forEach(loginUserStr => user.onlineUsers.push(JSON.parse(loginUserStr)))//获取所有在线的人
+      
       this.emit('register', util.response.ok(user))//通知前段注册成功
 
       loginNameMapSocket[namePrefix + credential.loginName] = this//缓存socket
@@ -224,13 +290,23 @@ function onLogin(credential) {
         img: user.img
       }))//加入聊天室
 
-
+      var currentUserFullInfo = buildUserInfo(user.loginName)
       for (var key in loginNameMapSocket) {
         if (key === namePrefix + user.loginName) continue
-        loginNameMapSocket[key].emit('notifyUserLogin', user)//广播，该用户上线了
+        loginNameMapSocket[key].emit('notifyUserLogin', currentUserFullInfo || user)//广播，该用户上线了
       }
 
-      loginUsers.forEach(loginUserStr => user.onlineUsers.push(JSON.parse(loginUserStr)))//获取所有在线的人
+      // 从 hashStore 构建完整的在线用户信息
+      loginUsers.forEach(function(loginUserStr) {
+        var loginUser = JSON.parse(loginUserStr)
+        var fullUserInfo = buildUserInfo(loginUser.loginName)
+        if (fullUserInfo) {
+          user.onlineUsers.push(fullUserInfo)
+        } else {
+          user.onlineUsers.push(loginUser)
+        }
+      })
+      
       this.emit('login', util.response.ok(user))
 
     }).bind(this))
@@ -313,6 +389,60 @@ function onSendMsg(message) {
       var targetSocket = loginNameMapSocket[namePrefix + message.to]
       if (targetSocket) {
         targetSocket.emit('receiveMsg', emitData)//通知toUser（如果在线）
+      }
+    }).bind(this))
+  }).bind(this))
+}
+
+function onUpdateUserInfo(userInfo) {
+  var loginName = userInfo.loginName
+  if (!loginName) return
+
+  redisClient.hgetall(loginName, (function (error, existingUser) {
+    if (error || !existingUser) return
+
+    for (var key in userInfo) {
+      if (key !== 'loginName' && userInfo.hasOwnProperty(key)) {
+        existingUser[key] = userInfo[key]
+      }
+    }
+
+    redisClient.hmset(loginName, existingUser)
+
+    redisClient.smembers('room', (function (error, loginUsers) {
+      if (error) throw error
+
+      var updatedUser = {
+        loginName: existingUser.loginName,
+        img: existingUser.img,
+        name: existingUser.name,
+        birthday: existingUser.birthday,
+        motto: existingUser.motto,
+        createTime: existingUser.createTime
+      }
+
+      for (var i = 0; i < loginUsers.length; i++) {
+        var userStr = loginUsers[i]
+        var userObj = JSON.parse(userStr)
+        if (userObj.loginName === loginName) {
+          redisClient.srem('room', userStr)
+          redisClient.sadd('room', JSON.stringify(updatedUser))
+          break
+        }
+      }
+
+      for (var key in loginNameMapSocket) {
+        if (key === namePrefix + loginName) {
+          loginNameMapSocket[key].emit('userInfoUpdated', {
+            user: updatedUser,
+            isSelf: true
+          })
+        } else {
+          loginNameMapSocket[key].emit('userInfoUpdated', {
+            user: updatedUser,
+            isSelf: false
+          })
+        }
       }
     }).bind(this))
   }).bind(this))
