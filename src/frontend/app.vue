@@ -5,13 +5,14 @@
   import loginPanel from './components/loginPanel.vue';
   import userListPanel from './components/userListPanel.vue';
   import danmu from './components/danmu.vue';
+  import userProfile from './components/userProfile.vue';
   import store from './js/store'
   import {
     mapGetters,
     mapActions
   } from 'vuex'
   export default {
-    components: {Card, TextBox, Message, loginPanel, userListPanel, danmu},
+    components: {Card, TextBox, Message, loginPanel, userListPanel, danmu, userProfile},
     computed: {
       ...mapGetters(['me'])
     }
@@ -29,6 +30,7 @@
       <TextBox></TextBox>
     </div>
     <danmu></danmu>
+    <userProfile></userProfile>
   </div>
   <div class="view" v-else>
     <loginPanel></loginPanel>
