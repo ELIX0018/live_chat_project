@@ -1,5 +1,5 @@
 <script>
-  import {mapGetters} from 'vuex'
+  import {mapGetters, mapMutations} from 'vuex'
   export default {
     computed: {
       ...mapGetters(['me', 'currentSession'])
@@ -27,6 +27,7 @@
       }
     },
     methods: {
+      ...mapMutations(['showProfile']),
       handleImageError(e) {
         e.target.style.display = 'none';
       },
@@ -39,6 +40,19 @@
         formattedContent = formattedContent.replace(linkPattern, '<a href="$1" target="_blank" class="message-link">$1</a>');
         
         return formattedContent;
+      },
+      onClickAvatar(isSelf) {
+        if (isSelf) {
+          this.showProfile({
+            user: this.me,
+            isEditing: true
+          })
+        } else {
+          this.showProfile({
+            user: this.currentSession,
+            isEditing: false
+          })
+        }
       }
     }
   }
@@ -52,7 +66,13 @@
           <span>{{ item.date | time}}</span>
         </p>
         <div class="main" :class="{ self: item.self }">
-          <img class="avatar" width="30" height="30" :src="item.self ? me.img : currentSession.img"/>
+          <img 
+            class="avatar" 
+            width="30" 
+            height="30" 
+            :src="item.self ? me.img : currentSession.img"
+            @click="onClickAvatar(item.self)"
+          />
           <div class="text" v-html="formatContent(item.content)"></div>
           <div v-if="item.self" class="read-text">{{ item.read | readFilter}} </div>
         </div>
@@ -86,6 +106,12 @@
       float: left;
       margin: 0 10px 0 0;
       border-radius: 3px;
+      cursor: pointer;
+      transition: transform 0.2s;
+
+      &:hover {
+        transform: scale(1.1);
+      }
     }
     .text {
       vertical-align: middle;

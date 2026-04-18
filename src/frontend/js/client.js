@@ -16,6 +16,7 @@ function registerEvent() {
   this.socket.on('kickOff', onKickOff)
   this.socket.on('receiveRead', onReceiveRead)
   this.socket.on('receiveBarrage', onReceiveBarrage)
+  this.socket.on('userInfoUpdated', onUserInfoUpdated)
 }
 //注册回调事件（监听服务端推送事件）
 ChatClient.prototype.on = function (event, callback) {
@@ -56,6 +57,9 @@ export function ChatClient({host, port}) {
   }
   this.read = function (param) {
     this.socket.emit('read', param)
+  }
+  this.updateUserInfo = function (param) {
+    this.socket.emit('updateUserInfo', param)
   }
 }
 
@@ -153,4 +157,12 @@ function onNotifyUserLogin(onlineUser) {
 function onKickOff({rData}) {
   store.commit('logout')
   alert(rData)
+}
+
+function onUserInfoUpdated({user, isSelf}) {
+  if (isSelf) {
+    store.commit('updateMe', user)
+  } else {
+    store.commit('refreshUser', user)
+  }
 }

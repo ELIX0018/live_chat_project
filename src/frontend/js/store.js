@@ -31,7 +31,10 @@ const store = new Vuex.Store({
     sessions: [],// 会话列表
     currentSession: null,//当前聊天窗口id
     filterKey: '', //搜索用户的所搜词
-    barrageContainer: null
+    barrageContainer: null,
+    showUserProfile: false,
+    profileUser: null,
+    isEditingProfile: false
   },
   getters: {
     client: ({client}) => client,
@@ -40,7 +43,10 @@ const store = new Vuex.Store({
     me: ({me}) => me,
     myLoginName: ({myLoginName}) => myLoginName,
     sessions: ({sessions, filterKey}) => sessions && sessions.filter(session => !filterKey || session.loginName.toUpperCase().includes(filterKey.toUpperCase())),
-    currentSession: ({currentSession}) => currentSession
+    currentSession: ({currentSession}) => currentSession,
+    showUserProfile: ({showUserProfile}) => showUserProfile,
+    profileUser: ({profileUser}) => profileUser,
+    isEditingProfile: ({isEditingProfile}) => isEditingProfile
   },
   mutations: {
     //初始化会话记录
@@ -115,6 +121,20 @@ const store = new Vuex.Store({
     },
     setFilterKey: (state, value) => state.filterKey = value,
     logout: (state) => state.me = null,
+    updateMe(state, user) {
+      if (!state.me) return
+      copyProperties(state.me, user)
+    },
+    showProfile(state, {user, isEditing}) {
+      state.profileUser = user
+      state.isEditingProfile = isEditing
+      state.showUserProfile = true
+    },
+    hideProfile(state) {
+      state.showUserProfile = false
+      state.profileUser = null
+      state.isEditingProfile = false
+    },
     appendBarrage: (state, message) => {
       let speed = 3,
         className,
@@ -176,6 +196,9 @@ const store = new Vuex.Store({
         'from': state.me.loginName,
         content
       })
+    },
+    updateUserInfo({state}, userInfo) {
+      state.client.updateUserInfo(userInfo)
     }
   }
 });
