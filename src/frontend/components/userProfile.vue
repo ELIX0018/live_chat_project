@@ -131,17 +131,17 @@
             <span class="label">登录账号:</span>
             <span class="value">{{ profileUser.loginName }}</span>
           </div>
-          <div class="info-item" v-if="profileUser.birthday">
+          <div class="info-item">
             <span class="label">出生日期:</span>
-            <span class="value">{{ formatDate(profileUser.birthday) }}</span>
+            <span class="value">{{ profileUser.birthday ? formatDate(profileUser.birthday) : '未设置' }}</span>
           </div>
-          <div class="info-item" v-if="profileUser.motto">
+          <div class="info-item">
             <span class="label">座右铭:</span>
-            <span class="value">{{ profileUser.motto }}</span>
+            <span class="value">{{ profileUser.motto || '这个人很神秘，什么都没有留下...' }}</span>
           </div>
-          <div class="info-item" v-if="profileUser.createTime">
+          <div class="info-item">
             <span class="label">注册时间:</span>
-            <span class="value">{{ formatDate(profileUser.createTime) }}</span>
+            <span class="value">{{ profileUser.createTime ? formatDate(profileUser.createTime) : '未知' }}</span>
           </div>
         </div>
       </div>

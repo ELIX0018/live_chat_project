@@ -192,11 +192,11 @@ function buildUserInfo(loginName) {
   if (hashStore[loginName]) {
     var user = {}
     user.loginName = hashStore[loginName].loginName
-    user.img = hashStore[loginName].img
-    if (hashStore[loginName].name) user.name = hashStore[loginName].name
-    if (hashStore[loginName].birthday) user.birthday = hashStore[loginName].birthday
-    if (hashStore[loginName].motto) user.motto = hashStore[loginName].motto
-    if (hashStore[loginName].createTime) user.createTime = hashStore[loginName].createTime
+    user.img = hashStore[loginName].img || defaultPhoto
+    user.name = hashStore[loginName].name || hashStore[loginName].loginName
+    user.birthday = hashStore[loginName].birthday || ''
+    user.motto = hashStore[loginName].motto || '这个人很神秘，什么都没有留下...'
+    user.createTime = hashStore[loginName].createTime
     return user
   }
   return null
