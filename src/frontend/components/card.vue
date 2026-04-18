@@ -4,12 +4,21 @@
     computed: {
       ...mapGetters([
         'me'
-      ])
+      ]),
+      displayName() {
+        return this.me.name || this.me.loginName
+      }
     },
     methods: {
-      ...mapMutations(['setFilterKey']),
+      ...mapMutations(['setFilterKey', 'showProfile']),
       onKeyup (e) {
         this.setFilterKey(e.target.value);
+      },
+      openProfile() {
+        this.showProfile({
+          user: this.me,
+          isEditing: true
+        })
       }
     }
   };
@@ -17,9 +26,9 @@
 
 <template>
   <div class="card">
-    <header>
-      <img class="avatar" width="40" height="40" :alt="me.name" :src="me.img">
-      <p class="name">{{me.loginName}}</p>
+    <header class="profile-header" @click="openProfile">
+      <img class="avatar" width="40" height="40" :alt="displayName" :src="me.img">
+      <p class="name">{{displayName}}</p>
     </header>
     <footer>
       <input class="search" type="text" placeholder="search user..." @keyup="onKeyup">
@@ -36,16 +45,27 @@
       margin-top: 10px;
     }
 
+    .profile-header {
+      cursor: pointer;
+      transition: opacity 0.2s;
+
+      &:hover {
+        opacity: 0.8;
+      }
+    }
+
     .avatar, .name {
       vertical-align: middle;
     }
     .avatar {
       border-radius: 2px;
+      cursor: pointer;
     }
     .name {
       display: inline-block;
       margin: 0 0 0 15px;
       font-size: 16px;
+      cursor: pointer;
     }
     .search {
       padding: 0 10px;

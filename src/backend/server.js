@@ -1,5 +1,7 @@
 var express = require('express'),
   cookie = require('cookie-parser'),
+  fs = require('fs'),
+  path = require('path'),
   app = express(),
   http = require('http').Server(app),
   io = require('socket.io')(http),
@@ -9,8 +11,43 @@ var express = require('express'),
   appPath = __dirname.replace(/backend/, '')
 appPath = appPath.replace(/src/, '')
 
-var hashStore = {}
-var setStore = {}
+var dataDir = path.join(appPath, 'data')
+var usersFile = path.join(dataDir, 'users.json')
+
+function ensureDataDir() {
+  if (!fs.existsSync(dataDir)) {
+    fs.mkdirSync(dataDir, { recursive: true })
+  }
+}
+
+function loadUsers() {
+  ensureDataDir()
+  if (fs.existsSync(usersFile)) {
+    try {
+      var content = fs.readFileSync(usersFile, 'utf-8')
+      return JSON.parse(content)
+    } catch (e) {
+      console.error('Error loading users.json:', e.message)
+      return {}
+    }
+  }
+  return {}
+}
+
+function saveUsers(users) {
+  ensureDataDir()
+  try {
+    fs.writeFileSync(usersFile, JSON.stringify(users, null, 2), 'utf-8')
+  } catch (e) {
+    console.error('Error saving users.json:', e.message)
+  }
+}
+
+var hashStore = loadUsers()
+var setStore = {
+  room: []
+}
+
 var redisClient = {
   hgetall: function (key, callback) {
     var data = hashStore[key] || null
@@ -33,6 +70,7 @@ var redisClient = {
       }
     }
     hashStore[key] = obj
+    saveUsers(hashStore)
   },
   smembers: function (key, callback) {
     var members = setStore[key] || []
@@ -72,6 +110,7 @@ function onConnect(socket) {
   socket.on('sendMsg', onSendMsg.bind(socket))
   socket.on('sendBarrage', onSendBarrage.bind(socket))
   socket.on('read', onRead.bind(socket))
+  socket.on('updateUserInfo', onUpdateUserInfo.bind(socket))
   socket.on('disconnect', onDisconnected.bind(socket))
 }
 
@@ -313,6 +352,60 @@ function onSendMsg(message) {
       var targetSocket = loginNameMapSocket[namePrefix + message.to]
       if (targetSocket) {
         targetSocket.emit('receiveMsg', emitData)//通知toUser（如果在线）
+      }
+    }).bind(this))
+  }).bind(this))
+}
+
+function onUpdateUserInfo(userInfo) {
+  var loginName = userInfo.loginName
+  if (!loginName) return
+
+  redisClient.hgetall(loginName, (function (error, existingUser) {
+    if (error || !existingUser) return
+
+    for (var key in userInfo) {
+      if (key !== 'loginName' && userInfo.hasOwnProperty(key)) {
+        existingUser[key] = userInfo[key]
+      }
+    }
+
+    redisClient.hmset(loginName, existingUser)
+
+    redisClient.smembers('room', (function (error, loginUsers) {
+      if (error) throw error
+
+      var updatedUser = {
+        loginName: existingUser.loginName,
+        img: existingUser.img,
+        name: existingUser.name,
+        birthday: existingUser.birthday,
+        motto: existingUser.motto,
+        createTime: existingUser.createTime
+      }
+
+      for (var i = 0; i < loginUsers.length; i++) {
+        var userStr = loginUsers[i]
+        var userObj = JSON.parse(userStr)
+        if (userObj.loginName === loginName) {
+          redisClient.srem('room', userStr)
+          redisClient.sadd('room', JSON.stringify(updatedUser))
+          break
+        }
+      }
+
+      for (var key in loginNameMapSocket) {
+        if (key === namePrefix + loginName) {
+          loginNameMapSocket[key].emit('userInfoUpdated', {
+            user: updatedUser,
+            isSelf: true
+          })
+        } else {
+          loginNameMapSocket[key].emit('userInfoUpdated', {
+            user: updatedUser,
+            isSelf: false
+          })
+        }
       }
     }).bind(this))
   }).bind(this))

@@ -6,7 +6,20 @@
       ...mapGetters(['onlineUsers'])
     },
     methods: {
-      ...mapMutations(['setCurrentSession'])
+      ...mapMutations(['setCurrentSession', 'showProfile']),
+      onUserClick(item) {
+        this.setCurrentSession(item)
+      },
+      onAvatarClick(e, item) {
+        e.stopPropagation()
+        this.showProfile({
+          user: item,
+          isEditing: false
+        })
+      },
+      displayName(user) {
+        return user.name || user.loginName
+      }
     },
     filters: {
       truncateStr(value){
@@ -25,9 +38,9 @@
       <span class="user-count">{{ onlineUsers.length }}人</span>
     </div>
     <ul class="user-list">
-      <li v-for="item in onlineUsers" :key="item.loginName" @click="setCurrentSession(item)">
-        <img class="avatar" :src="item.img"/>
-        <span class="user-name">{{item.loginName | truncateStr}}</span>
+      <li v-for="item in onlineUsers" :key="item.loginName" @click="onUserClick(item)">
+        <img class="avatar" :src="item.img" @click="onAvatarClick($event, item)"/>
+        <span class="user-name">{{displayName(item) | truncateStr}}</span>
         <span class="unread-badge" v-if="item.notReadMsgCount">{{item.notReadMsgCount}}</span>
       </li>
     </ul>
@@ -78,6 +91,12 @@
           height: 28px;
           border-radius: 3px;
           vertical-align: middle;
+          cursor: pointer;
+          transition: transform 0.2s;
+
+          &:hover {
+            transform: scale(1.15);
+          }
         }
 
         .user-name {

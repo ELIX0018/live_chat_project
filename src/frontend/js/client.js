@@ -16,6 +16,7 @@ function registerEvent() {
   this.socket.on('kickOff', onKickOff)
   this.socket.on('receiveRead', onReceiveRead)
   this.socket.on('receiveBarrage', onReceiveBarrage)
+  this.socket.on('userInfoUpdated', onUserInfoUpdated)
 }
 //注册回调事件（监听服务端推送事件）
 ChatClient.prototype.on = function (event, callback) {
@@ -56,6 +57,9 @@ export function ChatClient({host, port}) {
   }
   this.read = function (param) {
     this.socket.emit('read', param)
+  }
+  this.updateUserInfo = function (param) {
+    this.socket.emit('updateUserInfo', param)
   }
 }
 
@@ -153,4 +157,22 @@ function onNotifyUserLogin(onlineUser) {
 function onKickOff({rData}) {
   store.commit('logout')
   alert(rData)
+}
+
+function onUserInfoUpdated({user, isSelf}) {
+  if (isSelf) {
+    store.commit('updateMe', user)
+    // 同步更新 localStorage 中的 credential
+    var currentCredential = cache('credential')
+    if (currentCredential) {
+      for (var key in user) {
+        if (user.hasOwnProperty(key)) {
+          currentCredential[key] = user[key]
+        }
+      }
+      cache('credential', currentCredential)
+    }
+  } else {
+    store.commit('refreshUser', user)
+  }
 }
